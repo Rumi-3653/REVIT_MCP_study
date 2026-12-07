@@ -1,6 +1,6 @@
 ---
 name: parking-space-review
-description: "建築設計中需要針對不同類型的停車位進行數量檢討，確保："
+description: "停車位數量檢討 SOP：八類停車位（法定、無障礙、增設、裝卸、獎勵、機車、無障礙機車、大客車）分類統計並與法定需求比對；涵蓋建技規 §59 法定停車位計算、§167-6 無障礙停車位數量（級距表、> 550 公式、兩類用途並存）、§61 車道寬度／坡度／曲線半徑（含 > 60° 車位前方空間）。用於停車位數量、無障礙車位、車道檢討（parking count, accessible parking, drive aisle review）。"
 metadata:
   version: "1.1"
   updated: "2026-12-07"
