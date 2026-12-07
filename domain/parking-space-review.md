@@ -17,7 +17,8 @@ metadata:
     - "建技規建築設計施工編 §167-6"
     - "建築物無障礙設施設計規範"
     - "https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=D0070115"
-  related: []  # TODO: 月小聚補相關 domain（檔名）
+  related:
+    - parking-clearance-check.md
   referenced_by:
     - building-compliance
     - parking-check
