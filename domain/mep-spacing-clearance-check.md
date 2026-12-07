@@ -2,8 +2,8 @@
 name: mep-spacing-clearance-check
 description: "管線間預留淨距檢討 SOP：檢查管、風管、電纜架、導線管彼此（含保溫、含連結模型）以及與梁柱等結構的外緣淨距是否達到使用者指定的預留值，回報不足與碰撞位置。MEP spacing / clearance between pipes, ducts, cable trays. 觸發：管線間距、管線淨距、管線預留、維修空間、保溫間距、check_mep_spacing。"
 metadata:
-  version: "1.0"
-  updated: "2026-10-21"
+  version: "1.1"
+  updated: "2026-12-03"
   created: "2026-10-21"
   references:
     - "Christer Ericson, Real-Time Collision Detection, §5.1.9 線段最近點"
@@ -72,6 +72,18 @@ metadata:
 - 只有外擴實體有交 → `INSUFFICIENT_CLEARANCE`（只知道小於要求值，不給精確淨距）
 
 刻意設計成穿梁的管線也會被列出；若專案已有套管，先以 `domain/sleeve-classification-protocol.md` 判斷是否為合法穿越，再決定是否列為問題。
+
+## 5.1 樓層範圍（levels）
+
+給 `levels` 時，每一層的範圍是 `[本層標高, 上一層標高)`：
+
+- **納入哪些管段**：管段的高度範圍（兩端點 Z，再上下各外擴 1.5 m + 最大要求淨距）碰到該層就納入。一支跨十層的立管，每一層都會拿來比對。
+- **問題歸哪一層**：每筆問題只在「問題點」落在該層時回報。管對管的問題點是兩中心線最近點的中點；管對結構的問題點在管線中心線上。
+- 因此**逐層分開跑的結果加總 = 全棟一次跑**，不重複、不遺漏。大型模型請逐層跑，避免單次回應過大。
+
+> 2026-12-03 以前是以「管段中點」判定樓層：兩段管中點分屬不同樓層就不會被比對，跨層立管的問題會漏算（實測三層合跑的管對管筆數約為逐層加總的 2 倍）。舊結果不可與新結果直接比較。
+
+`maxResults` 只限制 `items` 清單長度（預設 300，無上限）；`violationCount`、`summaryByPair` 一律是完整數字。
 
 ## 6. 已知限制
 

@@ -40,7 +40,8 @@ export async function executeRevitTool(
 
     // 全模型檢討（含連結模型逐點射線 / 逐段實體過濾）與影像輸出在大型專案可能超過 120 秒；
     // 逾時後 Revit 仍會繼續跑，重跑會重複放標記，所以給 300 秒。
-    const LONG_RUNNING_COMMANDS = new Set(["check_beam_clear_height", "check_mep_spacing", "export_view_image", "batch_modify_elements"]);
+    // query_linked_elements 帶 filters 時逐元素讀參數，8 萬多支管的連結在記憶體吃緊的 Revit 上一次要 2 分多鐘。
+    const LONG_RUNNING_COMMANDS = new Set(["check_beam_clear_height", "check_mep_spacing", "export_view_image", "batch_modify_elements", "query_linked_elements"]);
 
     const timeoutMs = LONG_RUNNING_COMMANDS.has(commandName)
         ? 300000

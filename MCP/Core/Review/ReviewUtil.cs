@@ -96,9 +96,10 @@ namespace RevitMCP.Core.Review
         {
             var cat = e?.Category;
             if (cat == null) return null;
-            long v = cat.Id.GetIdValue();
-            if (Enum.IsDefined(typeof(BuiltInCategory), (int)v)) return (BuiltInCategory)(int)v;
-            return null;
+            // Cast to the enum first: Enum.IsDefined throws when handed an int on Revit 2024,
+            // where BuiltInCategory's underlying type is Int64.
+            var bic = (BuiltInCategory)cat.Id.GetIdValue();
+            return Enum.IsDefined(typeof(BuiltInCategory), bic) ? bic : (BuiltInCategory?)null;
         }
 
         // ───────────────────────── 文件 / 連結 ─────────────────────────
@@ -228,6 +229,20 @@ namespace RevitMCP.Core.Review
         {
             if (bands == null) return true;
             return bands.Any(b => z > b.zMin + 1e-6 && z <= b.zMax + Ft(100));
+        }
+
+        /// <summary>[zLo, zHi] 與任一樓層區間 [zMin, zMax) 有重疊：跨好幾層的立管在每一層都算。</summary>
+        public static bool OverlapsBands(List<(string name, double zMin, double zMax)> bands, double zLo, double zHi)
+        {
+            if (bands == null) return true;
+            return bands.Any(b => zHi >= b.zMin && zLo < b.zMax);
+        }
+
+        /// <summary>點落在某樓層的半開區間 [zMin, zMax)：逐層分開跑時，每個點只歸到一層。</summary>
+        public static bool PointInBands(List<(string name, double zMin, double zMax)> bands, double z)
+        {
+            if (bands == null) return true;
+            return bands.Any(b => z >= b.zMin && z < b.zMax);
         }
 
         // ───────────────────────── 幾何 ─────────────────────────

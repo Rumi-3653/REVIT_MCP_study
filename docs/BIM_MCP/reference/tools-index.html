@@ -1244,7 +1244,7 @@
         <div class="tool-module">model-review-tools</div>
       </div>
       <div>
-        <div class="tool-desc">管線間預留淨距檢討（管、風管、電纜架、導線管；含連結模型、含保溫）：找出彼此淨距小於要求或已碰撞的管段，可用 rules 依類別組合設定不同淨距，可用 checkAgainst 同時檢查管線與梁/柱等結構的淨距。經由管件相連的同一路由不互相比較。方法見 domain/mep-spacing-clearance-check.md。</div>
+        <div class="tool-desc">管線間預留淨距檢討（管、風管、電纜架、導線管；含連結模型、含保溫）：找出彼此淨距小於要求或已碰撞的管段，可用 rules 依類別組合設定不同淨距，可用 checkAgainst 同時檢查管線與梁/柱等結構的淨距。經由管件相連的同一路由不互相比較。給 levels 時，跨層立管在每一層都會比對，每筆問題歸到問題點所在的樓層，所以逐層分開跑的結果加總等於全棟一次跑。方法見 domain/mep-spacing-clearance-check.md。</div>
       </div>
     </div>
     <div class="tool-card" id="clear_review_markers" data-tool="clear_review_markers" data-search-item data-effect="write" data-search-in="D">

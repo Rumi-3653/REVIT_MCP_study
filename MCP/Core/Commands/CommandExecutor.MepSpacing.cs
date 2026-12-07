@@ -27,6 +27,9 @@ namespace RevitMCP.Core
     /// B. 管線對結構 / 其他類別（checkAgainst）
     ///    以「外輪廓外擴所需淨距」的擠出實體做 ElementIntersectsSolidFilter；
     ///    命中者再以未外擴實體判斷是「碰撞」還是「淨距不足」。
+    /// C. 樓層範圍（levels）
+    ///    管段高度範圍碰到該層就納入（跨層立管每層都比）；每筆問題只在「問題點」落在該層
+    ///    [本層, 上一層) 時回報 → 逐層分開跑的結果加總 = 全棟一次跑，不重複也不遺漏。
     /// </summary>
     public partial class CommandExecutor
     {
@@ -39,7 +42,7 @@ namespace RevitMCP.Core
             if (defaultClearMm < 0) throw new Exception("clearanceMm 不可為負值");
             bool includeLinks = parameters["includeLinks"]?.Value<bool>() ?? true;
             bool includeInsulation = parameters["includeInsulation"]?.Value<bool>() ?? true;
-            int maxResults = Math.Max(1, Math.Min(2000, parameters["maxResults"]?.Value<int>() ?? 300));
+            int maxResults = Math.Max(1, parameters["maxResults"]?.Value<int>() ?? 300);
             bool createMarkers = parameters["createMarkers"]?.Value<bool>() ?? false;
             bool highlight = parameters["highlightInView"]?.Value<bool>() ?? false;
             var levelNames = (parameters["levels"] as JArray)?.Select(t => t.Value<string>()).ToList();
@@ -71,6 +74,10 @@ namespace RevitMCP.Core
 
             var bands = ReviewUtil.LevelBands(doc, levelNames);
             var sources = ReviewUtil.GetSourceDocs(doc, includeLinks);
+            // A MEP-MEP hit point is the midpoint of the two centerlines' closest points, so it can sit up to
+            // half of (both half-sections + clearance) outside a segment's own z-range. Pad generously:
+            // inclusion only costs time; PointInBands below decides which floor owns each hit.
+            double bandPad = ReviewUtil.Ft(1500) + maxRequiredFt;
 
             // ── 收集管段 ──
             var items = new List<MepItem>();
@@ -81,9 +88,15 @@ namespace RevitMCP.Core
                 foreach (Element e in new FilteredElementCollector(src.Doc).WherePasses(new ElementMulticategoryFilter(cats)).WhereElementIsNotElementType())
                 {
                     if (!(e is MEPCurve mc)) continue;
+                    // Band check before BuildMepItem: its connector walk is the expensive part on a 200k-segment model.
+                    // By z-range, not midpoint: a riser spanning ten floors must meet the pipes on each of them.
+                    if (bands != null && mc.Location is LocationCurve lc0 && lc0.Curve is Line ln0)
+                    {
+                        double za = src.ToHost.OfPoint(ln0.GetEndPoint(0)).Z, zb = src.ToHost.OfPoint(ln0.GetEndPoint(1)).Z;
+                        if (!ReviewUtil.OverlapsBands(bands, Math.Min(za, zb) - bandPad, Math.Max(za, zb) + bandPad)) continue;
+                    }
                     var it = BuildMepItem(mc, src, si, includeInsulation);
                     if (it == null) { skippedNonLinear++; continue; }
-                    if (!ReviewUtil.InBands(bands, (it.P0.Z + it.P1.Z) / 2)) continue;
                     items.Add(it);
                 }
             }
@@ -131,7 +144,7 @@ namespace RevitMCP.Core
                         pairsChecked++;
                         double req = ReviewUtil.Ft(Required(A.CatKey, B.CatKey));
                         double gap = EstimateGap(A, B, out XYZ where);
-                        if (gap + 1e-6 < req)
+                        if (gap + 1e-6 < req && ReviewUtil.PointInBands(bands, where.Z))
                             violations.Add(new SpacingViolation { A = A, B = B, Gap = gap, Required = req, Point = where, Kind = "MEP-MEP" });
                     }
             }
@@ -142,35 +155,58 @@ namespace RevitMCP.Core
             {
                 double c = ReviewUtil.Ft(againstClearMm);
                 var againstFilter = new ElementMulticategoryFilter(againstCats);
+                // Read every target's host-space box once. Re-scanning each document per segment took
+                // over 30 min on a 4,486-segment floor against a 12,703-beam link; now each segment
+                // exact-tests only the ids whose box overlaps its padded box.
+                var targets = new List<(int ti, ElementId id, double x0, double y0, double z0, double x1, double y1, double z1)>();
+                for (int ti = 0; ti < sources.Count; ti++)
+                    foreach (Element h in new FilteredElementCollector(sources[ti].Doc).WherePasses(againstFilter).WhereElementIsNotElementType())
+                    {
+                        var hb = ReviewUtil.HostBox(h, sources[ti].ToHost);
+                        if (hb != null)
+                            targets.Add((ti, h.Id, hb.Value.min.X, hb.Value.min.Y, hb.Value.min.Z, hb.Value.max.X, hb.Value.max.Y, hb.Value.max.Z));
+                    }
+
                 foreach (var it in items)
                 {
+                    // Structure hit points lie on the centerline, so a segment that only got in via bandPad has none to report.
+                    if (!ReviewUtil.OverlapsBands(bands, Math.Min(it.P0.Z, it.P1.Z), Math.Max(it.P0.Z, it.P1.Z))) continue;
+                    double pad = it.MaxExtent + c;
+                    double ax0 = Math.Min(it.P0.X, it.P1.X) - pad, ay0 = Math.Min(it.P0.Y, it.P1.Y) - pad, az0 = Math.Min(it.P0.Z, it.P1.Z) - pad;
+                    double ax1 = Math.Max(it.P0.X, it.P1.X) + pad, ay1 = Math.Max(it.P0.Y, it.P1.Y) + pad, az1 = Math.Max(it.P0.Z, it.P1.Z) + pad;
+                    var near = targets.Where(t => t.x0 <= ax1 && t.x1 >= ax0 && t.y0 <= ay1 && t.y1 >= ay0 && t.z0 <= az1 && t.z1 >= az0).ToList();
+                    if (near.Count == 0) continue;
+
                     Solid env = ReviewUtil.SweepBox(it.P0, it.P1, it.Round, it.R + c, it.Ax, it.Ay, it.HW + c, it.HH + c);
                     if (env == null) continue;
                     Solid body = null; bool bodyBuilt = false;
-                    for (int ti = 0; ti < sources.Count; ti++)
+                    foreach (var grp in near.GroupBy(t => t.ti))
                     {
+                        int ti = grp.Key;
                         var tsrc = sources[ti];
                         againstQueries++;
+                        bool sameFrame = tsrc.IsHost || tsrc.ToHost.IsIdentity;
                         Transform toLocal = tsrc.ToHost.Inverse;
-                        Solid envLocal = tsrc.IsHost ? env : SafeTransform(env, toLocal);
+                        Solid envLocal = sameFrame ? env : SafeTransform(env, toLocal);
                         if (envLocal == null) continue;
-                        Outline ol = LocalOutline(it, c, toLocal);
                         List<Element> hits;
                         try
                         {
-                            hits = new FilteredElementCollector(tsrc.Doc).WherePasses(againstFilter).WhereElementIsNotElementType()
-                                .WherePasses(new BoundingBoxIntersectsFilter(ol))
+                            hits = new FilteredElementCollector(tsrc.Doc, grp.Select(t => t.id).ToList())
                                 .WherePasses(new ElementIntersectsSolidFilter(envLocal)).ToElements().ToList();
                         }
                         catch { continue; }
                         foreach (var h in hits)
                         {
                             if (ti == it.DocIndex && h.Id.GetIdValue() == it.Id) continue;
+                            var hb = ReviewUtil.HostBox(h, tsrc.ToHost);
+                            XYZ where = hb != null ? ClosestOnSegment(it.P0, it.P1, (hb.Value.min + hb.Value.max) / 2) : (it.P0 + it.P1) / 2;
+                            if (!ReviewUtil.PointInBands(bands, where.Z)) continue;
                             if (!bodyBuilt) { body = ReviewUtil.SweepBox(it.P0, it.P1, it.Round, it.R, it.Ax, it.Ay, it.HW, it.HH); bodyBuilt = true; }
                             bool clash = false;
                             if (body != null)
                             {
-                                Solid bodyLocal = tsrc.IsHost ? body : SafeTransform(body, toLocal);
+                                Solid bodyLocal = sameFrame ? body : SafeTransform(body, toLocal);
                                 if (bodyLocal != null)
                                 {
                                     try
@@ -181,8 +217,6 @@ namespace RevitMCP.Core
                                     catch { }
                                 }
                             }
-                            var hb = ReviewUtil.HostBox(h, tsrc.ToHost);
-                            XYZ where = hb != null ? ClosestOnSegment(it.P0, it.P1, (hb.Value.min + hb.Value.max) / 2) : (it.P0 + it.P1) / 2;
                             violations.Add(new SpacingViolation
                             {
                                 A = it,
@@ -254,19 +288,6 @@ namespace RevitMCP.Core
         private static Solid SafeTransform(Solid s, Transform t)
         {
             try { return SolidUtils.CreateTransformed(s, t); } catch { return null; }
-        }
-
-        private static Outline LocalOutline(MepItem it, double c, Transform toLocal)
-        {
-            double pad = it.MaxExtent + c;
-            var pts = new List<XYZ>();
-            foreach (var p in new[] { it.P0, it.P1 })
-                foreach (double dx in new[] { -pad, pad })
-                    foreach (double dy in new[] { -pad, pad })
-                        foreach (double dz in new[] { -pad, pad })
-                            pts.Add(toLocal.OfPoint(p + new XYZ(dx, dy, dz)));
-            return new Outline(new XYZ(pts.Min(p => p.X), pts.Min(p => p.Y), pts.Min(p => p.Z)),
-                               new XYZ(pts.Max(p => p.X), pts.Max(p => p.Y), pts.Max(p => p.Z)));
         }
 
         private static XYZ ClosestOnSegment(XYZ a, XYZ b, XYZ p)

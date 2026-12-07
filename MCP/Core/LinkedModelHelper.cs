@@ -297,9 +297,16 @@ namespace RevitMCP.Core
             if (lower == "genericmodels" || lower == "generic models" || lower == "一般模型")
                 return BuiltInCategory.OST_GenericModel;
 
+            // 其餘品類直接對應 BuiltInCategory 名稱（Sprinklers → OST_Sprinklers、PlumbingFixtures、MechanicalEquipment …）
+            string key = categoryName.Trim().Replace(" ", "");
+            if (!key.StartsWith("OST_", StringComparison.OrdinalIgnoreCase)) key = "OST_" + key;
+            if (Enum.TryParse(key, true, out BuiltInCategory parsed) && parsed != BuiltInCategory.INVALID)
+                return parsed;
+
             throw new Exception($"無法辨識品類: {categoryName}。" +
                 "MEP: Pipes, Ducts, CableTrays, Conduits, PipeFittings, DuctFittings | " +
-                "CSA: Walls, Floors, StructuralFraming, StructuralColumns, Columns");
+                "CSA: Walls, Floors, StructuralFraming, StructuralColumns, Columns | " +
+                "其他品類請用 BuiltInCategory 名稱（去掉 OST_），例如 Sprinklers、PlumbingFixtures、MechanicalEquipment");
         }
 
         #endregion
@@ -437,6 +444,12 @@ namespace RevitMCP.Core
                 foreach (string fieldName in returnFields)
                 {
                     if (data.ContainsKey(fieldName)) continue;
+                    // 樓板、天花板等沒有 Location 的元素，靠範圍盒才比得出位置
+                    if (fieldName == "BoundingBox")
+                    {
+                        data[fieldName] = ExtractBoundingBox(elem, transform);
+                        continue;
+                    }
                     string val = GetParameterValue(elem, fieldName, linkDoc);
                     data[fieldName] = string.IsNullOrEmpty(val) ? "N/A" : val;
                 }

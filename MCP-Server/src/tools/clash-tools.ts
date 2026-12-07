@@ -21,7 +21,7 @@ export const clashTools: Tool[] = [
             type: "object",
             properties: {
                 linkInstanceId: { type: "number", description: "連結模型實體 ID（來自 get_linked_models）" },
-                category: { type: "string", description: "Revit 品類名稱，例如 Pipes、Ducts、CableTrays、Walls、StructuralFraming" },
+                category: { type: "string", description: "Revit 品類名稱，例如 Pipes、Ducts、CableTrays、Walls、StructuralFraming；其他品類用 BuiltInCategory 名稱去掉 OST_（例 Sprinklers、PlumbingFixtures、MechanicalEquipment）" },
                 filters: {
                     type: "array",
                     description: "參數過濾條件",
@@ -37,7 +37,7 @@ export const clashTools: Tool[] = [
                 returnFields: {
                     type: "array",
                     items: { type: "string" },
-                    description: "額外回傳的參數欄位名（選填）",
+                    description: "額外回傳的參數欄位名（選填）；填 BoundingBox 會回傳套用 Transform 後的範圍盒（mm），用於樓板、天花板等沒有位置點的元素",
                 },
                 maxCount: { type: "number", description: "最大回傳數量", default: 500 },
             },

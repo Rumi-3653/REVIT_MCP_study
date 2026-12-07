@@ -145,7 +145,8 @@ export const modelReviewTools: Tool[] = [
         description:
             "管線間預留淨距檢討（管、風管、電纜架、導線管；含連結模型、含保溫）：找出彼此淨距小於要求或已碰撞的管段，" +
             "可用 rules 依類別組合設定不同淨距，可用 checkAgainst 同時檢查管線與梁/柱等結構的淨距。" +
-            "經由管件相連的同一路由不互相比較。方法見 domain/mep-spacing-clearance-check.md。",
+            "經由管件相連的同一路由不互相比較。給 levels 時，跨層立管在每一層都會比對，每筆問題歸到問題點所在的樓層，" +
+            "所以逐層分開跑的結果加總等於全棟一次跑。方法見 domain/mep-spacing-clearance-check.md。",
         inputSchema: {
             type: "object",
             properties: {
@@ -169,7 +170,7 @@ export const modelReviewTools: Tool[] = [
                 levels: LEVELS,
                 includeLinks: { type: "boolean", description: "包含連結模型（預設 true）" },
                 includeInsulation: { type: "boolean", description: "外徑加計保溫厚度（預設 true）" },
-                maxResults: { type: "number", description: "清單最多筆數（預設 300）" },
+                maxResults: { type: "number", description: "清單最多筆數（預設 300，無上限；總數與 summaryByPair 一律完整，不受此值影響）" },
                 createMarkers: { type: "boolean", description: "在問題位置放置檢討標記（預設 false）" },
                 highlightInView: { type: "boolean", description: "在「AI檢討_結果3D」把主模型中的相關元素上橘色（預設 false）" },
             },
