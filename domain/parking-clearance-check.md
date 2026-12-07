@@ -69,8 +69,9 @@ Check if the clearance of parking spaces meets the requirement based on **parkin
 
 3. **Validation Logic**:
    - 根據車位種類查表取得對應最低淨高（見 §1.1）
-   - `Clearance > 最低淨高` -> Pass (Color: Green or Default)
-   - `Clearance <= 最低淨高` -> Fail (Color: Red)
+   - `Clearance >= 最低淨高` -> Pass (Color: Green or Default)——法規為「≥」，恰等於標準值（如一般車位 210cm）即合格
+   - `Clearance < 最低淨高` -> Fail (Color: Red)
+   - 比較前先將淨高四捨五入至 mm，避免單位換算的浮點誤差把恰好等於標準值者誤判為不合格
    - 若有 `zoningRules` 參數，優先使用使用者指定的淨高標準
 
 4. **Visualization**:
