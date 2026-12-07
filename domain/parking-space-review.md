@@ -22,7 +22,7 @@ metadata:
   referenced_by:
     - building-compliance
     - parking-check
-  tags: []  # TODO: 月小聚補分類關鍵字
+  tags: [停車位, parking, 數量檢討, 法定停車位, 無障礙停車位, accessible parking, 車道, drive aisle, 法規, §59, §167-6, §61]
 ---
 
 # 停車位數量檢討
