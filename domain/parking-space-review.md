@@ -1,6 +1,6 @@
 ---
 name: parking-space-review
-description: "建築設計中需要針對不同類型的停車位進行數量檢討，確保："
+description: "停車位數量檢討 SOP：八類停車位（法定、無障礙、增設、裝卸、獎勵、機車、無障礙機車、大客車）分類統計並與法定需求比對；涵蓋建技規 §59 法定停車位計算、§167-6 無障礙停車位數量（級距表、> 550 公式、兩類用途並存）、§61 車道寬度／坡度／曲線半徑（含 > 60° 車位前方空間）。用於停車位數量、無障礙車位、車道檢討（parking count, accessible parking, drive aisle review）。"
 metadata:
   version: "1.1"
   updated: "2026-12-07"
@@ -17,11 +17,12 @@ metadata:
     - "建技規建築設計施工編 §167-6"
     - "建築物無障礙設施設計規範"
     - "https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=D0070115"
-  related: []  # TODO: 月小聚補相關 domain（檔名）
+  related:
+    - parking-clearance-check.md
   referenced_by:
     - building-compliance
     - parking-check
-  tags: []  # TODO: 月小聚補分類關鍵字
+  tags: [停車位, parking, 數量檢討, 法定停車位, 無障礙停車位, accessible parking, 車道, drive aisle, 法規, §59, §167-6, §61]
 ---
 
 # 停車位數量檢討
